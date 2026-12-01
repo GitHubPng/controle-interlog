@@ -3,11 +3,13 @@ import * as store from './store.js';
 import { importarDeXlsx, exportarParaXlsx } from './planilha.js';
 import { montarFormEntrega, montarFormFechamento } from './formularios.js';
 import * as C from './calculo.js';
+import * as captura from './captura.js';
 
 let DADOS = C.estruturaVazia();
 let SUJO = false;            // há alteração ainda não gravada
 let ORDEM = { entregas: null, fechamentos: null };
 let formAberto = null;
+let MODO_CAPTURA = false;   // aparelho que não grava em pasta: lança e guarda no próprio aparelho
 
 const $ = (id) => document.getElementById(id);
 
@@ -341,14 +343,24 @@ function gravarEntrega(entrega) {
   if (!entrega.id) entrega.id = C.novoId();
   substituirOuInserir('entregas', entrega);
   fecharModal();
-  depoisDeAlterar('Entrega gravada.');
+  if (MODO_CAPTURA) {
+    captura.guardar('entrega', entrega).then(function (r) {
+      if (!r.ok) recado('Não consegui guardar no aparelho: ' + r.motivo, 'erro');
+    });
+  }
+  depoisDeAlterar('Entrega lançada.');
 }
 
 function gravarFechamento(f) {
   if (!f.id) f.id = C.novoId();
   substituirOuInserir('fechamentos', f);
   fecharModal();
-  depoisDeAlterar('Fechamento gravado.');
+  if (MODO_CAPTURA) {
+    captura.guardar('fechamento', f).then(function (r) {
+      if (!r.ok) recado('Não consegui guardar no aparelho: ' + r.motivo, 'erro');
+    });
+  }
+  depoisDeAlterar('Fechamento lançado.');
 }
 
 function excluir(colecao, id) {
@@ -365,6 +377,7 @@ function depoisDeAlterar(msg) {
 }
 
 async function salvarAgora(msg) {
+  if (MODO_CAPTURA) { await atualizarFaixaCaptura(); recado(msg || 'Lançamento guardado no aparelho.'); return; }
   if (!store.nomeDaPasta()) { recado('Alterado, mas sem pasta conectada: nada foi gravado em disco.', 'erro'); return; }
   const r = await store.salvar(DADOS);
   if (r && r.ok) {
@@ -381,9 +394,12 @@ async function salvarAgora(msg) {
 function mostrarApp() {
   $('conectar').hidden = true;
   $('app').hidden = false;
-  const podeGravar = !!store.nomeDaPasta();
+  const podeGravar = !!store.nomeDaPasta() || MODO_CAPTURA;
   $('btNovaEntrega').hidden = !podeGravar;
   $('btNovoFechamento').hidden = !podeGravar;
+  $('btEnviarCaptura').hidden = !MODO_CAPTURA;
+  $('btReceberCaptura').hidden = MODO_CAPTURA || !store.nomeDaPasta();
+  if (MODO_CAPTURA) reaplicarCaptura();
   montarFiltros();
   render();
 }
@@ -411,7 +427,8 @@ async function tentarReconectar() {
       ? 'No iPhone e no iPad nenhum navegador deixa um site gravar em pasta, nem o Chrome, porque todos usam o motor do Safari. ' +
         'Aqui dá para importar a planilha e consultar tudo, e para exportar uma planilha nova. Para lançar e gravar, use um computador com Chrome ou Edge.'
       : 'Este navegador não deixa um site gravar em pasta do computador. Abra no Chrome ou no Edge. ' +
-        'Você ainda pode importar uma planilha e consultar, mas sem gravar.';
+        'Aqui dá para lançar em modo celular e passar depois para o computador.';
+    await entrarEmModoCaptura();
     return;
   }
 
@@ -490,6 +507,86 @@ function mostrarAvisos(avisos) {
   abrirModal();
 }
 
+
+/* ---------- modo captura: aparelho sem gravação em pasta ---------- */
+
+async function atualizarFaixaCaptura() {
+  const faixa = $('faixaCaptura');
+  if (!MODO_CAPTURA) { faixa.hidden = true; return; }
+  const n = await captura.contar();
+  faixa.hidden = false;
+  faixa.textContent = n === 0
+    ? 'Modo celular: o que você lançar aqui fica guardado no aparelho até você passar para o computador.'
+    : n + ' lançamento(s) ainda não passaram para o computador. Não limpe os dados do navegador antes de passar.';
+  faixa.className = 'faixa-captura' + (n > 0 ? ' pendente' : '');
+}
+
+async function entrarEmModoCaptura() {
+  MODO_CAPTURA = true;
+  if (!captura.disponivel()) {
+    MODO_CAPTURA = false;
+    recado('Este navegador não guarda dados locais, então aqui só dá para consultar.', 'erro');
+    return;
+  }
+  await captura.pedirPersistencia();
+  await atualizarFaixaCaptura();
+}
+
+// Devolve para a tela o que já estava guardado no aparelho. Precisa rodar
+// depois de a base estar carregada, senão a importação apaga da tela o que
+// continua guardado no IndexedDB.
+async function reaplicarCaptura() {
+  if (!MODO_CAPTURA) return;
+  const r = await captura.listar();
+  if (!r.ok) { recado('Não consegui ler os lançamentos guardados no aparelho: ' + r.motivo, 'erro'); return; }
+  let mudou = false;
+  r.itens.forEach(function (i) {
+    const colecao = i.tipo === 'fechamento' ? 'fechamentos' : 'entregas';
+    const ja = (DADOS[colecao] || []).some(function (x) { return x.id === i.dado.id; });
+    if (!ja) { substituirOuInserir(colecao, i.dado); mudou = true; }
+  });
+  if (mudou) { montarFiltros(); render(); }
+  await atualizarFaixaCaptura();
+}
+
+async function enviarCaptura() {
+  const r = await captura.montarPacote(DADOS);
+  if (!r.ok) { recado('Não consegui montar o pacote: ' + r.motivo, 'erro'); return; }
+  const total = r.pacote.entregas.length + r.pacote.fechamentos.length;
+  if (!total) { recado('Não há nada guardado no aparelho para passar.'); return; }
+  const blob = captura.pacoteParaBlob(r.pacote);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'lancamentos-do-celular-' + r.pacote.geradoEm.slice(0, 10) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1000);
+  recado('Arquivo com ' + total + ' lançamento(s) gerado. Guarde no iCloud ou mande para você mesmo, e abra no computador. ' +
+    'Só apague do aparelho depois de confirmar que chegou lá.');
+}
+
+function receberCaptura(file) {
+  const fr = new FileReader();
+  fr.onload = function () {
+    let pacote;
+    try { pacote = JSON.parse(fr.result); }
+    catch (e) { recado('Esse arquivo não é um pacote de lançamentos válido.', 'erro'); return; }
+    const r = captura.mesclar(DADOS, pacote);
+    if (!r.ok) { recado(r.motivo, 'erro'); return; }
+    DADOS = r.dados;
+    montarFiltros();
+    render();
+    SUJO = true;
+    salvarAgora('Lançamentos recebidos: ' + captura.resumoDaMescla(r));
+    if (r.conflitos.length || r.pendentes.length) {
+      mostrarAvisos(r.conflitos.map(function (c) { return c.texto; }).concat(r.pendentes));
+    }
+  };
+  fr.onerror = function () { recado('Não consegui abrir o arquivo.', 'erro'); };
+  fr.readAsText(file);
+}
+
 function exportar() {
   try {
     const blob = exportarParaXlsx(DADOS);
@@ -544,6 +641,13 @@ function ligarEventos() {
   $('btNovaEntrega').addEventListener('click', function () { abrirEntrega(null); });
   $('btNovoFechamento').addEventListener('click', function () { abrirFechamento(null); });
   $('btExportar').addEventListener('click', exportar);
+  $('btEnviarCaptura').addEventListener('click', enviarCaptura);
+  $('btReceberCaptura').addEventListener('click', function () { $('arquivoCaptura').click(); });
+  $('arquivoCaptura').addEventListener('change', function (ev) {
+    const f = ev.target.files && ev.target.files[0];
+    if (f) receberCaptura(f);
+    ev.target.value = '';
+  });
   $('btFechaModal').addEventListener('click', fecharModal);
   $('modal').addEventListener('click', function (ev) { if (ev.target === $('modal')) fecharModal(); });
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !$('modal').hidden) fecharModal(); });

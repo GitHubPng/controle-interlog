@@ -44,6 +44,9 @@
         <button type="button" id="btNovaEntrega" class="botao botao-primario">Nova entrega</button>
         <button type="button" id="btNovoFechamento" class="botao">Novo fechamento</button>
         <button type="button" id="btExportar" class="botao">Exportar planilha</button>
+        <button type="button" id="btEnviarCaptura" class="botao" hidden>Passar lançamentos para o computador</button>
+        <button type="button" id="btReceberCaptura" class="botao" hidden>Receber lançamentos do celular</button>
+        <input type="file" id="arquivoCaptura" accept=".json" hidden>
       </div>
     </nav>
 
@@ -75,6 +78,8 @@
       </label>
       <button type="button" id="btLimpar" class="botao">Limpar filtros</button>
     </div>
+
+    <div id="faixaCaptura" class="faixa-captura" hidden></div>
 
     <section id="aba-resumo">
       <h2>Indicadores</h2>
