@@ -751,3 +751,9 @@ html {
   border-color: var(--atencao);
   border-width: 1px 1px 1px 4px;
 }
+
+/* Nas pendências a coluna de explicação é texto corrido e precisa quebrar,
+   senão ela some na borda da tela justamente quando há o que avisar. */
+#aba-pendencias td {
+  white-space: normal;
+}
