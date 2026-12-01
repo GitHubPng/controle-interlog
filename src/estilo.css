@@ -207,6 +207,9 @@ p {
 }
 
 .kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   padding: 10px 12px;
   background: var(--superficie);
   border: 1px solid var(--linha);
@@ -214,15 +217,15 @@ p {
 }
 
 .kpi .kpi-rotulo {
+  display: block;
   font-size: 12px;
   color: var(--texto-suave);
 }
 
 .kpi .kpi-valor {
-  margin-top: 2px;
   font-size: 20px;
   font-weight: 600;
-  text-align: right;
+  line-height: 1.15;
 }
 
 .grade-resumo {
@@ -455,13 +458,14 @@ textarea.campo-erro {
 }
 
 .botao-fechar {
-  width: min(640px, 100%);
-  padding: 4px 0;
+  align-self: flex-end;
+  padding: 7px 16px;
+  margin-bottom: 6px;
   font: inherit;
-  text-align: right;
-  color: var(--texto-sobreposicao);
-  background: none;
-  border: 0;
+  color: var(--texto);
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
   cursor: pointer;
 }
 
@@ -528,5 +532,192 @@ textarea.campo-erro {
 
   #conectar {
     margin-top: 6vh;
+  }
+}
+
+/* ---------------------------------------------------------------
+   Celular e aparelhos Apple
+   Escrito depois de tudo, de propósito: estas regras vencem as de cima.
+   --------------------------------------------------------------- */
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Respeita o recorte da tela e a barra inferior do iPhone */
+.cabecalho {
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+  padding-top: max(12px, env(safe-area-inset-top));
+}
+
+#app,
+#conectar {
+  padding-left: max(12px, env(safe-area-inset-left));
+  padding-right: max(12px, env(safe-area-inset-right));
+  padding-bottom: calc(32px + env(safe-area-inset-bottom));
+}
+
+/* Rolagem com inércia nas tabelas, como o usuário de iPhone espera */
+.rolagem {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+@media (max-width: 760px) {
+  /* Alvos de toque com tamanho de dedo, não de ponteiro */
+  .botao,
+  .aba,
+  input,
+  select,
+  textarea {
+    min-height: 44px;
+  }
+
+  .botao,
+  .aba {
+    touch-action: manipulation;
+  }
+
+  /* As abas viram uma faixa que rola de lado e não quebra em quatro linhas */
+  .barra-abas {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--fundo);
+  }
+
+  .barra-abas::-webkit-scrollbar {
+    display: none;
+  }
+
+  .aba {
+    flex: 0 0 auto;
+  }
+
+  .acoes-topo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+    order: 2;
+  }
+
+  .acoes-topo .botao {
+    flex: 1 1 auto;
+  }
+
+  /* Filtros dois a dois: em coluna única eles comem a tela inteira antes
+     de o usuário ver um número sequer. */
+  .filtros {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .filtros > *:nth-last-child(-n+2) {
+    grid-column: 1 / -1;
+  }
+
+  /* Indicadores dois a dois em vez de um embaixo do outro */
+  .cartoes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .kpi-rotulo {
+    display: block;
+    line-height: 1.3;
+  }
+
+  .kpi-valor {
+    font-size: 17px;
+    line-height: 1.2;
+    text-align: left;
+  }
+
+  /* Colunas de apoio saem de cena na tela estreita.
+     Nada é perdido: a linha inteira continua clicável e abre o detalhe. */
+  .c-secundaria {
+    display: none;
+  }
+
+  table {
+    font-size: 13px;
+  }
+
+  th,
+  td {
+    padding: 10px 8px;
+  }
+
+  .rolagem {
+    max-height: none;
+  }
+
+  /* O modal vira folha que sobe de baixo, que é o padrão que o iPhone ensina */
+  #modal {
+    justify-content: flex-end;
+    padding: 0;
+  }
+
+  #modalCaixa {
+    width: 100%;
+    max-width: none;
+    max-height: 88vh;
+    max-height: 88dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 14px 14px 0 0;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+
+  /* O botão de fechar fica dentro da margem, senão o recorte da tela o corta */
+  /* Fica sobre a área escurecida, então precisa de fundo próprio para ser lido */
+  #btFechaModal {
+    margin: 0 12px 8px 0;
+    min-height: 40px;
+    z-index: 2;
+  }
+
+  /* A faixa de recado fica acima da barra do sistema */
+  #recado {
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    width: auto;
+    max-width: none;
+    transform: none;
+  }
+}
+
+/* Telas bem estreitas: indicadores em coluna única */
+@media (max-width: 360px) {
+  .cartoes {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Em aparelho de toque, a linha não tem estado de ponteiro parado em cima */
+@media (hover: none) {
+  tbody tr:hover {
+    background: inherit;
+  }
+
+  .clicavel:active {
+    opacity: 0.6;
   }
 }

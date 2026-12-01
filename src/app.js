@@ -45,6 +45,7 @@ function desenharTabela(tabela, colunas, linhas, tag) {
   colunas.forEach(function (c, i) {
     const th = document.createElement('th');
     if (c.n) th.className = 'num';
+    if (c.k) th.classList.add('c-' + c.k);
     th.textContent = c.t;
     if (c.s && tag) {
       th.classList.add('ordenavel');
@@ -65,8 +66,11 @@ function desenharTabela(tabela, colunas, linhas, tag) {
   linhas.forEach(function (l) {
     const tr = document.createElement('tr');
     colunas.forEach(function (c) {
-      if (c.html) { const td = document.createElement('td'); if (c.n) td.className = 'num'; const n = c.html(l); if (n) td.appendChild(n); tr.appendChild(td); }
-      else tr.appendChild(celula(c.v(l), c.n));
+      let td;
+      if (c.html) { td = document.createElement('td'); if (c.n) td.className = 'num'; const n = c.html(l); if (n) td.appendChild(n); }
+      else td = celula(c.v(l), c.n);
+      if (c.k) td.classList.add('c-' + c.k);
+      tr.appendChild(td);
     });
     if (l.ref) {
       tr.classList.add('clicavel');
@@ -228,14 +232,14 @@ function gradeEntregas(ent, total) {
   const colunas = [
     { t: 'Data', v: function (r) { return C.dataBr(r.data); }, s: function (r) { return r.data; } },
     { t: 'Motorista', v: function (r) { return r.motorista; }, s: function (r) { return r.motorista; } },
-    { t: 'Placa', v: function (r) { return r.placa; }, s: function (r) { return r.placa; } },
+    { t: 'Placa', k: 'secundaria', v: function (r) { return r.placa; }, s: function (r) { return r.placa; } },
     { t: 'CTRC', v: function (r) { return r.ctrc; }, s: function (r) { return r.ctrc; } },
     { t: 'Cliente', v: function (r) { return r.cliente; }, s: function (r) { return r.cliente; } },
-    { t: 'Destinatário', v: function (r) { return r.destinatario; }, s: function (r) { return r.destinatario; } },
-    { t: 'Cidade', v: function (r) { return r.cidade; }, s: function (r) { return r.cidade; } },
-    { t: 'Peso', n: 1, v: function (r) { return r.peso ? C.inteiro(r.peso) : ''; }, s: function (r) { return r.peso; } },
+    { t: 'Destinatário', k: 'secundaria', v: function (r) { return r.destinatario; }, s: function (r) { return r.destinatario; } },
+    { t: 'Cidade', k: 'secundaria', v: function (r) { return r.cidade; }, s: function (r) { return r.cidade; } },
+    { t: 'Peso', k: 'secundaria', n: 1, v: function (r) { return r.peso ? C.inteiro(r.peso) : ''; }, s: function (r) { return r.peso; } },
     { t: 'Frete', n: 1, v: function (r) { return C.dinheiro(r.frete); }, s: function (r) { return r.frete; } },
-    { t: 'Imposto', n: 1, v: function (r) { return C.dinheiro(r.imposto); }, s: function (r) { return r.imposto; } },
+    { t: 'Imposto', k: 'secundaria', n: 1, v: function (r) { return C.dinheiro(r.imposto); }, s: function (r) { return r.imposto; } },
     { t: 'Status', html: function (r) { return r.status === 'NORMAL' ? null : marca(r.status); }, s: function (r) { return r.status; } },
     { t: 'Fechado', html: function (r) { return r.semFechamento ? marca('não') : null; }, s: function (r) { return r.semFechamento ? 0 : 1; } }
   ];
@@ -248,8 +252,8 @@ function gradeFechamentos(fec, total) {
     { t: 'Data', v: function (r) { return C.dataBr(r.data); }, s: function (r) { return r.data; } },
     { t: 'Motorista', v: function (r) { return r.motorista; }, s: function (r) { return r.motorista; } },
     { t: 'Entregas', n: 1, v: function (r) { return r.qtd; }, s: function (r) { return r.qtd; } },
-    { t: 'Frete cliente', n: 1, v: function (r) { return C.dinheiro(r.frete); }, s: function (r) { return r.frete; } },
-    { t: 'Imposto', n: 1, v: function (r) { return C.dinheiro(r.imposto); }, s: function (r) { return r.imposto; } },
+    { t: 'Frete cliente', k: 'secundaria', n: 1, v: function (r) { return C.dinheiro(r.frete); }, s: function (r) { return r.frete; } },
+    { t: 'Imposto', k: 'secundaria', n: 1, v: function (r) { return C.dinheiro(r.imposto); }, s: function (r) { return r.imposto; } },
     { t: 'Negociado', n: 1, v: function (r) { return C.dinheiro(r.negociado); }, s: function (r) { return r.negociado; } },
     { t: 'Sobra', n: 1, v: function (r) { return C.dinheiro(r.sobra); }, s: function (r) { return r.sobra; } },
     {
@@ -288,7 +292,7 @@ function pendencias(ent, fec) {
     { t: 'Data', v: function (r) { return C.dataBr(r.data); } },
     { t: 'Motorista', v: function (r) { return r.motorista; } },
     { t: 'Entregas', n: 1, v: function (r) { return r.qtd; } },
-    { t: 'Frete cliente', n: 1, v: function (r) { return C.dinheiro(r.frete); } }
+    { t: 'Frete cliente', k: 'secundaria', n: 1, v: function (r) { return C.dinheiro(r.frete); } }
   ], fec.filter(function (f) { return !f.negociado; }), 'Nenhum.');
 }
 
@@ -377,6 +381,9 @@ async function salvarAgora(msg) {
 function mostrarApp() {
   $('conectar').hidden = true;
   $('app').hidden = false;
+  const podeGravar = !!store.nomeDaPasta();
+  $('btNovaEntrega').hidden = !podeGravar;
+  $('btNovoFechamento').hidden = !podeGravar;
   montarFiltros();
   render();
 }
@@ -399,11 +406,21 @@ async function conectar() {
 
 async function tentarReconectar() {
   if (!store.suportado()) {
-    $('avisoConectar').textContent =
-      'Este navegador não deixa um site gravar em pasta do computador. Abra no Chrome ou no Edge. ' +
-      'Você ainda pode importar uma planilha e consultar, mas sem gravar.';
+    $('btEscolherPasta').disabled = true;
+    $('avisoConectar').textContent = ehAparelhoApple()
+      ? 'No iPhone e no iPad nenhum navegador deixa um site gravar em pasta, nem o Chrome, porque todos usam o motor do Safari. ' +
+        'Aqui dá para importar a planilha e consultar tudo, e para exportar uma planilha nova. Para lançar e gravar, use um computador com Chrome ou Edge.'
+      : 'Este navegador não deixa um site gravar em pasta do computador. Abra no Chrome ou no Edge. ' +
+        'Você ainda pode importar uma planilha e consultar, mas sem gravar.';
     return;
   }
+
+// iPhone e iPad, incluindo o iPad que se apresenta como Mac com tela sensível ao toque
+function ehAparelhoApple() {
+  const ua = navigator.userAgent || '';
+  if (/iPhone|iPad|iPod/.test(ua)) return true;
+  return /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+}
   if (!(await store.temPastaSalva())) return;
   const r = await store.reconectar();
   if (!r.ok) { $('avisoConectar').textContent = r.motivo + ' Escolha a pasta de novo.'; return; }
