@@ -513,12 +513,60 @@ function mostrarAvisos(avisos) {
 async function atualizarFaixaCaptura() {
   const faixa = $('faixaCaptura');
   if (!MODO_CAPTURA) { faixa.hidden = true; return; }
-  const n = await captura.contar();
+  const total = await captura.contar();
+  const pendentes = await captura.contarPendentes();
+  const enviados = total - pendentes;
+  faixa.textContent = '';
   faixa.hidden = false;
-  faixa.textContent = n === 0
-    ? 'Modo celular: o que você lançar aqui fica guardado no aparelho até você passar para o computador.'
-    : n + ' lançamento(s) ainda não passaram para o computador. Não limpe os dados do navegador antes de passar.';
-  faixa.className = 'faixa-captura' + (n > 0 ? ' pendente' : '');
+  faixa.className = 'faixa-captura' + (pendentes > 0 ? ' pendente' : '');
+
+  const texto = document.createElement('span');
+  if (total === 0) {
+    texto.textContent = 'Modo celular: o que você lançar aqui fica guardado no aparelho até você passar para o computador.';
+  } else if (pendentes > 0) {
+    texto.textContent = pendentes + ' lançamento(s) ainda não saíram daqui. Não limpe os dados do navegador antes de passar para o computador.';
+  } else {
+    texto.textContent = 'Os ' + enviados + ' lançamento(s) daqui já foram para um pacote. Apague do aparelho só depois de conferir que chegaram no computador.';
+  }
+  faixa.appendChild(texto);
+
+  if (enviados > 0) {
+    const bt = document.createElement('button');
+    bt.type = 'button';
+    bt.className = 'botao';
+    bt.style.marginLeft = '10px';
+    bt.textContent = 'Apagar do aparelho os ' + enviados + ' já enviados';
+    bt.addEventListener('click', function () { confirmarLimpeza(enviados); });
+    faixa.appendChild(bt);
+  }
+}
+
+// Apagar lançamento do aparelho é irreversível, então pergunta antes e nunca
+// toca no que ainda não saiu daqui.
+function confirmarLimpeza(quantos) {
+  fecharModal();
+  const caixa = $('modalCaixa');
+  const p = document.createElement('p');
+  p.textContent = 'Apagar deste aparelho ' + quantos + ' lançamento(s) que já foram para um pacote? ' +
+    'Só faça isso depois de abrir o pacote no computador e ver os lançamentos lá. ' +
+    'O que ainda não foi enviado não será apagado.';
+  const acoes = document.createElement('div');
+  acoes.className = 'acoes';
+  const sim = document.createElement('button');
+  sim.type = 'button'; sim.className = 'botao botao-perigo'; sim.textContent = 'Apagar os já enviados';
+  const nao = document.createElement('button');
+  nao.type = 'button'; nao.className = 'botao'; nao.textContent = 'Cancelar';
+  acoes.appendChild(nao); acoes.appendChild(sim);
+  caixa.appendChild(p); caixa.appendChild(acoes);
+  abrirModal();
+  nao.addEventListener('click', fecharModal);
+  sim.addEventListener('click', async function () {
+    fecharModal();
+    const r = await captura.limparEnviados();
+    if (!r.ok) { recado('Não consegui apagar: ' + r.motivo, 'erro'); return; }
+    recado(r.apagados + ' lançamento(s) apagados do aparelho.');
+    await atualizarFaixaCaptura();
+  });
 }
 
 async function entrarEmModoCaptura() {
@@ -550,7 +598,7 @@ async function reaplicarCaptura() {
 }
 
 async function enviarCaptura() {
-  const r = await captura.montarPacote(DADOS);
+  const r = await captura.montarPacote(DADOS, true);
   if (!r.ok) { recado('Não consegui montar o pacote: ' + r.motivo, 'erro'); return; }
   const total = r.pacote.entregas.length + r.pacote.fechamentos.length;
   if (!total) { recado('Não há nada guardado no aparelho para passar.'); return; }
@@ -564,6 +612,7 @@ async function enviarCaptura() {
   setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1000);
   recado('Arquivo com ' + total + ' lançamento(s) gerado. Guarde no iCloud ou mande para você mesmo, e abra no computador. ' +
     'Só apague do aparelho depois de confirmar que chegou lá.');
+  await atualizarFaixaCaptura();
 }
 
 function receberCaptura(file) {

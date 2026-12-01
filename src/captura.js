@@ -51,7 +51,7 @@ export async function guardar(tipo, dado) {
   try {
     const base = semIndefinidos(dado);
     limpo = copiar(base);
-    if (!igual(limpo, base)) {
+    if (!sobreviveACopia(base) || !igual(limpo, base)) {
       return { ok: false, motivo: 'Este lançamento tem conteúdo que não pode ser guardado no aparelho.' };
     }
   } catch (e) {
@@ -99,6 +99,29 @@ export async function contar() {
   return r.ok ? r.itens.length : 0;
 }
 
+// Conta só o que ainda não saiu em nenhum pacote.
+export async function contarPendentes() {
+  const r = await listar();
+  if (!r.ok) return 0;
+  return r.itens.filter(function (i) { return !i.enviadoEm; }).length;
+}
+
+// Apaga do aparelho apenas o que já foi para um pacote. O que nunca saiu fica.
+export async function limparEnviados() {
+  const r = await listar();
+  if (!r.ok) return { ok: false, motivo: r.motivo, apagados: 0 };
+  const alvos = r.itens.filter(function (i) { return i.enviadoEm; });
+  if (!alvos.length) return { ok: true, apagados: 0 };
+  try {
+    await transacao('readwrite', function (loja) {
+      alvos.forEach(function (i) { loja.delete(i.chave); });
+    });
+    return { ok: true, apagados: alvos.length };
+  } catch (e) {
+    return { ok: false, motivo: mensagem(e), apagados: 0 };
+  }
+}
+
 export async function limpar() {
   try {
     await transacao('readwrite', function (loja) { return loja.clear(); });
@@ -120,7 +143,7 @@ export async function pedirPersistencia() {
 // Monta o pacote que vai do aparelho para o computador.
 // Leva também os cadastros novos criados no aparelho, senão a entrega chega
 // na base apontando para um destinatário que lá não existe.
-export async function montarPacote(dados) {
+export async function montarPacote(dados, marcarComoEnviado) {
   const r = await listar();
   if (!r.ok) return { ok: false, motivo: r.motivo };
   const entregas = [], fechamentos = [];
@@ -144,6 +167,15 @@ export async function montarPacote(dados) {
     return ((dados && dados[colecao]) || [])
       .filter(function (x) { return x && usados[colecao].has(String(x.id)); })
       .map(copiar);
+  }
+
+  if (marcarComoEnviado && r.itens.length) {
+    const quando = new Date().toISOString();
+    try {
+      await transacao('readwrite', function (loja) {
+        r.itens.forEach(function (i) { i.enviadoEm = quando; loja.put(i); });
+      });
+    } catch (e) { /* não impede a geração do pacote */ }
   }
 
   return {
@@ -226,6 +258,17 @@ function semIndefinidos(v) {
 
 // Data que existe de verdade, não só no formato certo. 2026-02-31 passa no
 // formato e não existe no calendário.
+// Objeto que a cópia em JSON esvaziaria sem avisar. Instância de classe com
+// campos simples não é problema: perde só o protótipo, e os dados chegam
+// inteiros. Map, Set, RegExp e Date são: viram {} ou texto.
+function sobreviveACopia(v) {
+  if (v === null || typeof v !== 'object') return true;
+  if (Array.isArray(v)) return v.every(sobreviveACopia);
+  const chaves = Object.keys(v);
+  if (Object.getPrototypeOf(v) !== Object.prototype && chaves.length === 0) return false;
+  return chaves.every(function (k) { return sobreviveACopia(v[k]); });
+}
+
 function dataValida(iso) {
   if (typeof iso !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
   const a = Number(iso.slice(0, 4)), m = Number(iso.slice(5, 7)), d = Number(iso.slice(8, 10));
@@ -371,6 +414,11 @@ export function mesclar(dadosOriginais, pacote) {
 
   function trocar(colecao, id) {
     if (!id) return id;
+    // Se o id já tem cadastro próprio nesta base, ele manda, e não um alias
+    // antigo. Alias velho sequestrando id real seria troca silenciosa de
+    // motorista num lançamento.
+    const proprio = porId(dados[colecao]).get(String(id));
+    if (proprio) return id;
     const alvo = remapa.get(colecao + ':' + String(id));
     return alvo || id;
   }

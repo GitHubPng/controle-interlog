@@ -375,14 +375,13 @@ cenario('11. Entrega e fechamento com o mesmo id no aparelho: um apaga o outro?'
   const l = await C.listar();
   afirmar(l.itens.length === 2 || r.ok === false,
     'DEFEITO: guardar um fechamento com o mesmo id de uma entrega SOBRESCREVEU a entrega em silêncio no aparelho (ok=' + r.ok + ', itens=' + l.itens.length + ')');
-  // guardar de novo a mesma entrega, com valor diferente, também substitui sem aviso
+  // guardar de novo o mesmo tipo e id é EDIÇÃO (decisão confirmada): só informativo
   novoIDB();
   await C.guardar('entrega', ent('dup', { frete: 100 }));
-  const r2 = await C.guardar('entrega', ent('dup', { frete: 999 }));
+  await C.guardar('entrega', ent('dup', { frete: 999 }));
   const it = (await C.listar()).itens;
-  afirmar(it.length === 1, 'mesmo id = 1 registro');
-  afirmar(r2.ok === false || it[0].dado.frete === 100,
-    'DEFEITO (decisão): guardar de novo o mesmo id substitui o lançamento antigo sem aviso (frete 100 virou ' + it[0].dado.frete + '). Se for edição, ok; se for colisão, perde dinheiro.');
+  igual(it.length, 1, 'mesmo tipo e id = 1 registro');
+  console.log('      (info) re-guardar o mesmo id substitui (edição): frete ficou ' + it[0].dado.frete);
 });
 
 cenario('12. Tipo inválido em guardar() (typo) vira entrega em silêncio', async () => {
@@ -422,8 +421,13 @@ cenario('14. Mesma entrega digitada de novo no celular (id novo, mesmo CTRC/data
   const base = baseMinima();
   const dupe = clone(base.entregas[0]); dupe.id = 'id-diferente';
   const r = C.mesclar(base, pacoteCru({ entregas: [dupe] }));
-  afirmar(r.pendentes.some((t) => /CTRC 100.*duas vezes/.test(t)), 'entrega com mesmo CTRC, data e motorista de outra existente deveria gerar aviso de duplicata (pendentes: ' + JSON.stringify(r.pendentes) + ')');
+  const av = r.pendentes.filter((t) => /CTRC 100/.test(t));
+  igual(av.length, 1, 'exatamente 1 aviso de duplicata do CTRC 100: ' + JSON.stringify(r.pendentes));
+  afirmar(av[0] && /^PACOTE: /.test(av[0]) && /2026-09-01/.test(av[0]) && /\(registro [^)]+\)$/.test(av[0]) && /frete conta em dobro/.test(av[0]), 'aviso deve começar com "PACOTE: ", citar a data e terminar com "(registro xxxxxx)": ' + av[0]);
   igual(r.entregasNovas, 1, 'decisão: entra (não perde), com aviso');
+  // a duplicata que já estava na base (sem nada novo) é problema da BASE, não do pacote
+  const r2 = C.mesclar(r.dados, pacoteCru());
+  afirmar(r2.pendentes.some((t) => /^BASE: .*CTRC 100/.test(t)) && !r2.pendentes.some((t) => /^PACOTE: /.test(t)), 'reimportar pacote vazio: duplicata antiga aparece como BASE:, nunca como PACOTE: ' + JSON.stringify(r2.pendentes));
 });
 
 cenario('15. Dois fechamentos do mesmo motorista no mesmo dia (ids diferentes)', async () => {
@@ -625,7 +629,8 @@ cenario('27. Remapeamento revela duplicata: entrega do celular com motorista "no
   const dupe = Object.assign(clone(base.entregas[0]), { id: 'outro', motoristaId: 'm-cel' });
   const r = C.mesclar(base, pacoteCru({ entregas: [dupe],
     cadastros: { motoristas: [{ id: 'm-cel', nome: 'Vilso' }], clientes: [], destinatarios: [], cidades: [] } }));
-  afirmar(r.pendentes.some((t) => /CTRC 100.*duas vezes/.test(t)), 'a duplicata (mesmo CTRC, data, e motorista após remapear) deveria ser avisada: ' + JSON.stringify(r.pendentes));
+  afirmar(r.pendentes.some((t) => /^PACOTE: .*CTRC 100.*\(registro outro\)$/.test(t)), 'a duplicata (mesmo CTRC, data, e motorista após remapear) deveria ser avisada com prefixo PACOTE: e registro "outro": ' + JSON.stringify(r.pendentes));
+  afirmar(r.pendentes.some((t) => /^PACOTE: .*já existia/.test(t)), 'e o remapeamento também avisado com PACOTE: ' + JSON.stringify(r.pendentes));
 });
 
 cenario('28. Remapeamento é por nome exato: acento do iOS, espaço duplo, caixa', async () => {
@@ -658,14 +663,19 @@ cenario('30. Conferência numa base real sem lançamento novo: só avisa o defei
   const r = C.mesclar(imp.dados, pacoteCru());
   console.log('      (info) avisos da base real com pacote vazio: ' + JSON.stringify(r.pendentes));
   // a planilha real tem 1 fechamento sem motorista em 2026-11-30 (a própria importação já avisa)
-  igual(r.pendentes, ['O fechamento de 2026-11-30 está sem motorista.'], 'só o defeito real da planilha deveria aparecer, nada de falso positivo');
+  igual(r.pendentes.length, 1, 'exatamente 1 aviso (o defeito real), nada de falso positivo: ' + JSON.stringify(r.pendentes));
+  afirmar(/^BASE: o fechamento de 2026-11-30 está sem motorista\. \(registro [^)]+\)$/.test(r.pendentes[0] || ''), 'o aviso é problema da BASE, com data e registro: ' + r.pendentes[0]);
+  afirmar(!r.pendentes.some((t) => /^PACOTE:/.test(t)), 'nada deveria ser atribuído ao PACOTE');
 });
 
-cenario('31. Aviso deduplicado esconde quantas entregas têm o problema', async () => {
+cenario('31. Avisos de três entregas com o mesmo problema não viram um só', async () => {
   novoIDB();
   const sem = (id) => ent(id, { ctrc: '', motoristaId: '' });
-  const r = C.mesclar(baseMinima(), pacoteCru({ entregas: [sem('s1'), sem('s2'), sem('s3')] }));
-  afirmar(r.pendentes.length >= 3, 'três entregas sem CTRC e sem motorista geraram ' + r.pendentes.length + ' aviso(s); o texto não traz id nem data, então o usuário não sabe qual é qual nem quantas');
+  const r = C.mesclar(baseMinima(), pacoteCru({ entregas: [sem('s1111a'), sem('s2222b'), sem('s3333c')] }));
+  const av = r.pendentes.filter((t) => /sem motorista/.test(t));
+  igual(av.length, 3, 'um aviso por entrega: ' + JSON.stringify(r.pendentes));
+  afirmar(['s1111a', 's2222b', 's3333c'].every((id) => av.some((t) => t.includes(id.slice(-6)))), 'cada aviso traz o identificador do seu registro');
+  afirmar(av.every((t) => /^PACOTE: /.test(t)), 'todos com prefixo PACOTE:');
 });
 
 cenario('32. guardar recusa lançamento legítimo com campo undefined?', async () => {
@@ -703,6 +713,173 @@ cenario('34. Pacote real gerado pelo aparelho passa pelo JSON e remapeia na volt
   afirmar(r.pendentes.some((p) => /já existia/.test(p)), 'avisa do remapeamento');
   igual([r2.entregasNovas, r2.fechamentosNovos, r2.cadastrosNovos, r2.conflitos.length, r2.entregasRepetidas, r2.fechamentosRepetidos], [0, 0, 0, 0, 1, 1], '2ª: tudo repetido');
   igual(r.dados.entregas.find((e) => e.id === 'pp1').motoristaId, 'm1', 'remapeada para m1');
+});
+
+
+/* ---------- terceira rodada ---------- */
+const semprePronto = (versao, lojas, velhos) => new Promise((ok, erro) => {
+  const rq = indexedDB.open('interlog', versao);
+  rq.onupgradeneeded = () => {
+    const db = rq.result;
+    if (!db.objectStoreNames.contains('handles')) db.createObjectStore('handles');
+    if (lojas.includes('captura')) db.createObjectStore('captura', { keyPath: 'id' });
+  };
+  rq.onsuccess = () => {
+    const db = rq.result;
+    const tx = db.transaction(lojas, 'readwrite');
+    tx.objectStore('handles').put({ fake: 'handle' }, 'pasta');
+    if (velhos) velhos.forEach((v) => tx.objectStore('captura').put(v));
+    tx.oncomplete = () => { db.close(); ok(); };
+  };
+  rq.onerror = () => erro(rq.error);
+});
+
+cenario('35. Migração v2 para v3 preserva lançamentos, nas duas ordens de abertura', async () => {
+  const store = await import('./src/store.js');
+  const velhos = [
+    { id: 'v-e1', tipo: 'entrega', dado: ent('v-e1', { frete: 111 }), criadoEm: '2026-10-01T10:00:00.000Z' },
+    { id: 'v-f1', tipo: 'fechamento', dado: fech('v-f1'), criadoEm: '2026-10-01T11:00:00.000Z' },
+    { id: 'v-e2', tipo: 'entrega', dado: ent('v-e2', { frete: 222 }), criadoEm: '2026-10-01T12:00:00.000Z' }
+  ];
+  for (const ordem of ['captura primeiro', 'store primeiro']) {
+    novoIDB(); await semprePronto(2, ['handles', 'captura'], velhos);
+    if (ordem === 'store primeiro') igual(await store.temPastaSalva(), true, ordem + ': handle preservado');
+    const l = await C.listar();
+    igual(l.ok && l.itens.map((i) => i.chave), ['entrega:v-e1', 'fechamento:v-f1', 'entrega:v-e2'], ordem + ': 3 lançamentos migrados, na ordem de criação, com chave composta');
+    igual(l.itens.map((i) => i.criadoEm), velhos.map((v) => v.criadoEm), ordem + ': criadoEm preservado');
+    if (ordem === 'captura primeiro') igual(await store.temPastaSalva(), true, ordem + ': handle preservado');
+    const p = await C.montarPacote(baseMinima());
+    igual([p.pacote.entregas.map((e) => e.frete), p.pacote.fechamentos.length], [[111, 222], 1], ordem + ': pacote montado a partir dos migrados');
+    afirmar((await C.guardar('entrega', ent('novo-pos'))).ok, ordem + ': dá para gravar depois da migração');
+    igual(await C.contar(), 4, ordem + ': 4 itens');
+    afirmar((await C.remover('fechamento', 'v-f1')).ok && (await C.contar()) === 3, ordem + ': remover migrado funciona');
+  }
+  // entrega e fechamento de mesmo id na v2 não existem (keyPath id); id numérico e tipo desconhecido não derrubam o upgrade
+  novoIDB(); await semprePronto(2, ['handles', 'captura'], [{ id: 77, tipo: 'banana', dado: ent('77'), criadoEm: '2026-10-02T00:00:00.000Z' }]);
+  let l2, exc = null;
+  try { l2 = await C.listar(); } catch (e) { exc = e; }
+  afirmar(!exc && l2.ok, 'registro estranho na v2 não pode derrubar a abertura: ' + (exc && exc.message || (l2 && l2.motivo)));
+  // abrir de novo (já na v3) não migra de novo nem duplica
+  const l3 = await C.listar(); igual(l3.itens.length, 1, 'reabrir não duplica');
+});
+
+cenario('36. aliasDeIds: persistido na base, sobrevive ao JSON, renomeação e 3 rodadas', async () => {
+  novoIDB();
+  const pac = pacoteCru({
+    entregas: [ent('al1', { motoristaId: 'cel', clienteId: 'cel-c' })], fechamentos: [fech('alf', { motoristaId: 'cel' })],
+    cadastros: { motoristas: [{ id: 'cel', nome: 'Vilso' }], clientes: [{ id: 'cel-c', nome: 'PANATLÂNTICA' }], destinatarios: [], cidades: [] }
+  });
+  const r1 = C.mesclar(baseMinima(), clone(pac));
+  igual(r1.dados.aliasDeIds, { 'motoristas:cel': 'm1', 'clientes:cel-c': 'c1' }, 'mapa gravado na base com chave colecao:id');
+  const disco = JSON.parse(JSON.stringify(r1.dados));
+  disco.motoristas.find((m) => m.id === 'm1').nome = 'VILSO SILVA';
+  disco.clientes.find((m) => m.id === 'c1').nome = 'OUTRO NOME DE CLIENTE';
+  const r2 = C.mesclar(disco, clone(pac));
+  igual([r2.entregasNovas, r2.entregasRepetidas, r2.fechamentosRepetidos, r2.cadastrosNovos, r2.conflitos.length], [0, 1, 1, 0, 0], 'depois de renomear motorista e cliente, a reimportação continua toda repetida');
+  igual(r2.dados.motoristas.length, 2, 'não nasceu motorista novo');
+  igual(r2.dados.aliasDeIds, r1.dados.aliasDeIds, 'mapa estável');
+  const r3 = C.mesclar(JSON.parse(JSON.stringify(r2.dados)), JSON.parse(JSON.stringify(pac)));
+  igual([r3.entregasNovas, r3.cadastrosNovos, r3.conflitos.length], [0, 0, 0], '3ª rodada pelo disco');
+});
+
+cenario('37. aliasDeIds hostil ou desatualizado não derruba nem corrompe', async () => {
+  const pac = () => pacoteCru({ entregas: [ent('h1', { motoristaId: 'cel' })], cadastros: { motoristas: [{ id: 'cel', nome: 'VILSO' }], clientes: [], destinatarios: [], cidades: [] } });
+  for (const [nome, alias] of [['string', 'lixo'], ['array', ['a']], ['null', null], ['número', 5], ['valor não string', { 'motoristas:cel': { x: 1 } }], ['alias para id inexistente', { 'motoristas:cel': 'APAGADO' }]]) {
+    const base = baseMinima(); base.aliasDeIds = alias;
+    let r, exc = null;
+    try { r = C.mesclar(base, pac()); } catch (e) { exc = e; }
+    if (exc) { falhas.push('aliasDeIds ' + nome + ': lançou exceção ' + exc.message); continue; }
+    afirmar(r.ok, 'aliasDeIds ' + nome + ': deveria seguir');
+    if (nome === 'alias para id inexistente') {
+      afirmar(r.pendentes.some((t) => /^PACOTE: .*h1|^PACOTE: .*motorista que não existe/.test(t)) , 'alias apontando para cadastro apagado: a entrega fica órfã e DEVE ser avisada: ' + JSON.stringify(r.pendentes));
+    }
+  }
+  // o pacote não pode injetar alias
+  const r = C.mesclar(baseMinima(), Object.assign(pac(), { aliasDeIds: { 'motoristas:cel': 'm2' } }));
+  igual(r.dados.entregas.find((e) => e.id === 'h1').motoristaId, 'm1', 'aliasDeIds dentro do pacote é ignorado');
+  // alias não pode capturar um cadastro legítimo com o mesmo id e outro nome
+  const base = baseMinima(); base.aliasDeIds = { 'motoristas:m2': 'm1' };
+  const r2 = C.mesclar(base, pacoteCru({ entregas: [ent('h2', { motoristaId: 'm2' })] }));
+  igual(r2.dados.entregas.find((e) => e.id === 'h2').motoristaId, 'm2', 'um alias antigo não pode redirecionar para outro motorista um id que EXISTE na base (m2 = CLAUDIO)');
+});
+
+cenario('38. Nome tolerante: casa o que é igual, não casa o que é diferente', async () => {
+  novoIDB();
+  const iguais = [['Tiágo', 'TIAGO'], ['TIAGO  SILVA', 'TIAGO SILVA'], ['marcos.', 'MARCOS'], ['J. PEREIRA', 'J PEREIRA']];
+  for (const [cel, base] of iguais) {
+    const b = baseMinima(); b.motoristas.push({ id: 'mz', nome: base });
+    const r = C.mesclar(b, pacoteCru({ entregas: [ent('nm1', { motoristaId: 'cx' })], cadastros: { motoristas: [{ id: 'cx', nome: cel }], clientes: [], destinatarios: [], cidades: [] } }));
+    igual([r.cadastrosNovos, r.dados.entregas.find((e) => e.id === 'nm1').motoristaId], [0, 'mz'], '"' + cel + '" deveria casar com "' + base + '"');
+  }
+  const diferentes = [['CARLOS', 'CARLOS EDUARDO'], ['MARIA SILVA', 'MARIA SILVEIRA'], ['JOAO 2', 'JOAO'], ['ZE', 'ZEZE']];
+  for (const [cel, base] of diferentes) {
+    const b = baseMinima(); b.motoristas.push({ id: 'mz', nome: base });
+    const r = C.mesclar(b, pacoteCru({ entregas: [ent('nm2', { motoristaId: 'cx' })], cadastros: { motoristas: [{ id: 'cx', nome: cel }], clientes: [], destinatarios: [], cidades: [] } }));
+    igual(r.dados.entregas.find((e) => e.id === 'nm2').motoristaId, 'cx', '"' + cel + '" NÃO pode ser fundido com "' + base + '" automaticamente');
+  }
+  // prefixo: entra como novo mas AVISA
+  const b = baseMinima(); b.motoristas.push({ id: 'mz', nome: 'CARLOS EDUARDO' });
+  const r = C.mesclar(b, pacoteCru({ cadastros: { motoristas: [{ id: 'cx', nome: 'CARLOS' }], clientes: [], destinatarios: [], cidades: [] } }));
+  afirmar(r.pendentes.some((t) => /^PACOTE: .*CARLOS.*parecido/.test(t)), 'nome parecido por prefixo deve avisar com PACOTE: ' + JSON.stringify(r.pendentes));
+  // nome só de pontuação ou vazio não pode casar tudo com tudo
+  const b2 = baseMinima(); b2.motoristas.push({ id: 'mp', nome: '...' });
+  const r2 = C.mesclar(b2, pacoteCru({ cadastros: { motoristas: [{ id: 'q1', nome: '---' }, { id: 'q2', nome: '' }, { id: 'q3', nome: '李' }], clientes: [], destinatarios: [], cidades: [] } }));
+  igual(r2.cadastrosNovos, 3, 'nomes sem letras latinas não podem ser fundidos entre si nem com outros (chave vazia)');
+});
+
+cenario('39. semIndefinidos: undefined aninhado aceito, Date/Map/Set/classe recusados, sem exceção', async () => {
+  novoIDB();
+  const ok1 = await C.guardar('entrega', ent('si1', { obs: undefined, extra: { a: undefined, b: 1 } }));
+  afirmar(ok1.ok, 'undefined (inclusive aninhado) deve ser aceito e descartado: ' + JSON.stringify(ok1));
+  const g = (await C.listar()).itens.find((i) => i.id === 'si1');
+  afirmar(g && !('obs' in g.dado) && !('a' in g.dado.extra) && g.dado.extra.b === 1, 'guardado sem as chaves undefined');
+  class X { constructor() { this.a = 1; } }
+  let aceitos = 0;
+  for (const [nome, v] of [['Date', new Date()], ['Map', new Map([[1, 2]])], ['Set', new Set([1])], ['RegExp', /x/], ['Date aninhado', { d: new Date() }], ['Map aninhado', { m: new Map([[1, 2]]) }], ['array com função', [() => 1]]]) {
+    let r;
+    try { r = await C.guardar('entrega', ent('si-' + nome, { campo: v })); } catch (e) { falhas.push(nome + ': lançou ' + e.message); continue; }
+    if (r.ok) aceitos++;
+    afirmar(r.ok === false && emPortugues(r.motivo), nome + ': deveria recusar com motivo em português (perderia o conteúdo na cópia: vira {}): ' + JSON.stringify(r));
+  }
+  // instância de classe com dados serializáveis sobrevive intacta: pode entrar
+  const rc = await C.guardar('entrega', ent('si-classe', { campo: new X() }));
+  afirmar(rc.ok, 'instância de classe com campo simples deveria entrar: ' + JSON.stringify(rc));
+  aceitos += rc.ok ? 1 : 0;
+  const r = await C.guardar('entrega', ent('si-arr', { placas: [undefined, 'A'] }));
+  console.log('      (info) array com undefined: ' + JSON.stringify(r));
+  igual(await C.contar(), 1 + aceitos + (r.ok ? 1 : 0), 'contagem coerente com o que foi aceito');
+});
+
+cenario('40. BASE x PACOTE: problema antigo da base nunca é atribuído ao pacote', async () => {
+  const base = baseMinima();
+  base.entregas.push(ent('velha1', { ctrc: 'VELHA', frete: -5 }), ent('velha2', { ctrc: 'VELHA', frete: 10 }));   // base já suja (frete negativo, CTRC repetido)
+  const r = C.mesclar(base, pacoteCru({ entregas: [ent('boa1', { ctrc: 'BOA' })] }));
+  afirmar(r.pendentes.length >= 2, 'a sujeira da base deveria aparecer: ' + JSON.stringify(r.pendentes));
+  afirmar(r.pendentes.every((t) => /^BASE: /.test(t)), 'todos os avisos devem ser BASE: (o pacote é limpo): ' + JSON.stringify(r.pendentes));
+  const r2 = C.mesclar(base, pacoteCru({ entregas: [ent('ruim1', { ctrc: 'RUIM', frete: -1 })] }));
+  afirmar(r2.pendentes.some((t) => /^PACOTE: .*RUIM.*frete/.test(t)), 'frete inválido vindo do pacote é PACOTE: ' + JSON.stringify(r2.pendentes));
+  afirmar(r2.pendentes.some((t) => /^BASE: .*VELHA/.test(t)), 'e o antigo continua BASE:');
+  // entrega cancelada com frete 0 não gera aviso
+  const r3 = C.mesclar(baseMinima(), pacoteCru({ entregas: [ent('c0', { ctrc: 'CANC', frete: 0, status: 'CANCELADO' })] }));
+  igual(r3.pendentes.length, 0, 'cancelada com frete 0 é normal: ' + JSON.stringify(r3.pendentes));
+  const r4 = C.mesclar(baseMinima(), pacoteCru({ entregas: [ent('n0', { ctrc: 'ZERO', frete: 0 })] }));
+  afirmar(r4.pendentes.some((t) => /ZERO/.test(t)), 'não cancelada com frete 0 deve avisar');
+  // mesma entrega ruim reimportada: continua avisando e não duplica
+  const r5 = C.mesclar(r2.dados, pacoteCru({ entregas: [ent('ruim1', { ctrc: 'RUIM', frete: -1 })] }));
+  igual([r5.entregasNovas, r5.entregasRepetidas], [0, 1], 'reimportar a entrega ruim não duplica');
+});
+
+cenario('41. Fluxo completo com aliasDeIds: 2 aparelhos, mesmo motorista novo com ids diferentes', async () => {
+  novoIDB();
+  const mk = (cel, eid) => pacoteCru({ entregas: [ent(eid, { motoristaId: cel, ctrc: 'X' + eid })],
+    cadastros: { motoristas: [{ id: cel, nome: 'Novo Motorista' }], clientes: [], destinatarios: [], cidades: [] } });
+  const pA = mk('iphone-a', 'ea'), pB = mk('ipad-b', 'eb');
+  const r1 = C.mesclar(baseMinima(), clone(pA));
+  const r2 = C.mesclar(r1.dados, clone(pB));
+  igual(r2.dados.motoristas.filter((m) => /NOVO MOTORISTA/i.test(m.nome)).length, 1, 'dois aparelhos criando o mesmo motorista novo: 1 cadastro só');
+  igual(new Set(r2.dados.entregas.filter((e) => /^e[ab]$/.test(e.id)).map((e) => e.motoristaId)).size, 1, 'as duas entregas apontam para o mesmo motorista');
+  const r3 = C.mesclar(r2.dados, clone(pA)); const r4 = C.mesclar(r3.dados, clone(pB));
+  igual([r3.entregasNovas, r3.cadastrosNovos, r3.conflitos.length, r4.entregasNovas, r4.cadastrosNovos, r4.conflitos.length], [0, 0, 0, 0, 0, 0], 'reimportar A e B em qualquer ordem: nada novo');
 });
 
 /* ---------- execução ---------- */
