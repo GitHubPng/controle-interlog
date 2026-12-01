@@ -1,6 +1,8 @@
 // Persistência em disco: um arquivo JSON numa pasta escolhida pelo usuário
 // (File System Access API). Nenhum dado sai do computador.
 
+import { BD_NOME, BD_VERSAO, prepararBanco } from './bd.js';
+
 const NOME_ARQUIVO = 'interlog-dados.json';
 const NOME_PASTA_BACKUP = 'backups';
 const DB_NOME = 'interlog';
@@ -23,12 +25,10 @@ function abrirDb() {
       reject(new Error('IndexedDB indisponível'));
       return;
     }
-    const req = indexedDB.open(DB_NOME, 1);
-    req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains(DB_STORE)) {
-        req.result.createObjectStore(DB_STORE);
-      }
-    };
+    // Versão e lojas vêm do módulo compartilhado: o captura.js abre o mesmo
+    // banco, e quem abrir primeiro é quem executa a migração.
+    const req = indexedDB.open(BD_NOME, BD_VERSAO);
+    req.onupgradeneeded = () => { prepararBanco(req.result, req.transaction); };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error || new Error('Falha ao abrir o IndexedDB'));
     req.onblocked = () => reject(new Error('IndexedDB bloqueado por outra aba'));
