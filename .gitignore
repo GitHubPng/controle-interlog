@@ -1,0 +1,4 @@
+interlog-dados.json
+backups/
+node_modules/
+.DS_Store

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Controle Interlog</title>
+  <link rel="stylesheet" href="src/estilo.css">
+</head>
+<body>
+  <header class="cabecalho">
+    <h1>Controle Interlog</h1>
+    <p class="subtitulo">Os dados ficam guardados só no seu computador.</p>
+    <div id="pasta"></div>
+  </header>
+
+  <div id="recado" hidden role="status" aria-live="polite"></div>
+
+  <section id="conectar">
+    <h2>Conectar ao arquivo de dados</h2>
+    <p>Escolha a pasta onde os dados ficam guardados. Se já tiver a planilha Excel, importe-a para começar.</p>
+    <div class="acoes">
+      <button type="button" id="btEscolherPasta" class="botao botao-primario">Escolher pasta</button>
+      <button type="button" id="btImportar" class="botao">Importar planilha</button>
+    </div>
+    <input type="file" id="arquivoXlsx" accept=".xlsx" hidden>
+    <div id="avisoConectar" class="aviso"></div>
+  </section>
+
+  <section id="app" hidden>
+    <nav class="barra-abas">
+      <button type="button" class="aba" data-aba="resumo" aria-selected="true">Resumo</button>
+      <button type="button" class="aba" data-aba="entregas" aria-selected="false">Entregas</button>
+      <button type="button" class="aba" data-aba="fechamento" aria-selected="false">Fechamento</button>
+      <button type="button" class="aba" data-aba="pendencias" aria-selected="false">Pendências</button>
+      <div class="acoes-topo">
+        <button type="button" id="btNovaEntrega" class="botao botao-primario">Nova entrega</button>
+        <button type="button" id="btNovoFechamento" class="botao">Novo fechamento</button>
+        <button type="button" id="btExportar" class="botao">Exportar planilha</button>
+      </div>
+    </nav>
+
+    <div class="filtros">
+      <label class="campo">
+        <span class="rotulo">Mês</span>
+        <select id="fMes"><option value="">Todos os meses</option></select>
+      </label>
+      <label class="campo">
+        <span class="rotulo">Motorista</span>
+        <select id="fMotorista"><option value="">Todos</option></select>
+      </label>
+      <label class="campo">
+        <span class="rotulo">Cliente</span>
+        <select id="fCliente"><option value="">Todos</option></select>
+      </label>
+      <label class="campo">
+        <span class="rotulo">Status</span>
+        <select id="fStatus">
+          <option value="">Todos</option>
+          <option value="NORMAL">NORMAL</option>
+          <option value="CANCELADO">CANCELADO</option>
+          <option value="VER OBS">VER OBS</option>
+        </select>
+      </label>
+      <label class="campo">
+        <span class="rotulo">Texto</span>
+        <input type="search" id="fTexto" placeholder="Buscar texto">
+      </label>
+      <button type="button" id="btLimpar" class="botao">Limpar filtros</button>
+    </div>
+
+    <section id="aba-resumo">
+      <h2>Indicadores</h2>
+      <div id="kpis" class="cartoes"></div>
+      <div class="grade-resumo">
+        <div class="bloco">
+          <h3>Por cliente</h3>
+          <div id="tabelaClientes" class="rolagem"></div>
+        </div>
+        <div class="bloco">
+          <h3>Por motorista</h3>
+          <div id="tabelaMotoristas" class="rolagem"></div>
+        </div>
+        <div class="bloco">
+          <h3>Por mês</h3>
+          <div id="tabelaMeses" class="rolagem"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="aba-entregas" hidden>
+      <p id="contaEntregas" class="conta"></p>
+      <div class="rolagem">
+        <table id="gradeEntregas">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Motorista</th>
+              <th>Placa</th>
+              <th>CTRC</th>
+              <th>Cliente</th>
+              <th>Destinatário</th>
+              <th>Cidade</th>
+              <th class="num">Peso</th>
+              <th class="num">Frete</th>
+              <th class="num">Imposto</th>
+              <th>Status</th>
+              <th>Obs</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="aba-fechamento" hidden>
+      <p id="contaFechamentos" class="conta"></p>
+      <div class="rolagem">
+        <table id="gradeFechamentos">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Motorista</th>
+              <th class="num">Qtd</th>
+              <th class="num">Frete</th>
+              <th class="num">Imposto</th>
+              <th class="num">Negociado</th>
+              <th class="num">Sobra</th>
+              <th>Obs</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="aba-pendencias" hidden>
+      <div class="grade-resumo">
+        <div class="bloco">
+          <h3>Entregas sem fechamento</h3>
+          <div id="pendSemFechamento"></div>
+        </div>
+        <div class="bloco">
+          <h3>Registros órfãos</h3>
+          <div id="pendOrfaos"></div>
+        </div>
+        <div class="bloco">
+          <h3>Nomes para conferir</h3>
+          <div id="pendNomes"></div>
+        </div>
+        <div class="bloco">
+          <h3>Entregas sem valor</h3>
+          <div id="pendSemValor"></div>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <div id="modal" hidden role="dialog" aria-modal="true">
+    <button type="button" id="btFechaModal" class="botao-fechar">Fechar</button>
+    <div id="modalCaixa"></div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

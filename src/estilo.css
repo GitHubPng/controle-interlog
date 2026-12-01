@@ -1,0 +1,532 @@
+/* Variáveis de tema: o padrão vem primeiro, a preferência noturna do sistema sobrescreve */
+:root {
+  color-scheme: light dark;
+  --fonte: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, Roboto, Helvetica, Arial, sans-serif;
+  --fundo: #f4f5f7;
+  --superficie: #ffffff;
+  --superficie-2: #eceef2;
+  --texto: #1d2129;
+  --texto-suave: #5b6372;
+  --texto-sobreposicao: #ffffff;
+  --linha: #d5d9e0;
+  --realce: #2f63c4;
+  --realce-texto: #ffffff;
+  --atencao: #9a5b00;
+  --perigo: #b83227;
+  --perigo-texto: #ffffff;
+  --sucesso: #1e7a46;
+  --sucesso-texto: #ffffff;
+  --sobreposicao: rgba(12, 14, 18, 0.55);
+  --sombra: 0 8px 24px rgba(0, 0, 0, 0.18);
+  --raio: 6px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #15171c;
+    --superficie: #1f232b;
+    --superficie-2: #272c36;
+    --texto: #e6e9ef;
+    --texto-suave: #9aa3b2;
+    --texto-sobreposicao: #ffffff;
+    --linha: #343a46;
+    --realce: #6ea8ff;
+    --realce-texto: #0d1117;
+    --atencao: #f0b44c;
+    --perigo: #ef6a5b;
+    --perigo-texto: #1a0c0a;
+    --sucesso: #5fcf8a;
+    --sucesso-texto: #0d1117;
+    --sobreposicao: rgba(0, 0, 0, 0.7);
+    --sombra: 0 8px 24px rgba(0, 0, 0, 0.55);
+  }
+}
+
+/* Atributo hidden precisa vencer qualquer display definido por classe */
+[hidden] {
+  display: none !important;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--fonte);
+  font-size: 14px;
+  line-height: 1.4;
+  background: var(--fundo);
+  color: var(--texto);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+
+p {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--realce);
+  outline-offset: 2px;
+}
+
+/* Cabeçalho fixo com título, subtítulo e pasta conectada */
+.cabecalho {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 10px 16px;
+  background: var(--superficie);
+  border-bottom: 1px solid var(--linha);
+}
+
+.cabecalho .subtitulo {
+  font-size: 12px;
+  color: var(--texto-suave);
+}
+
+#pasta {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--texto-suave);
+}
+
+/* Tela inicial de conexão */
+#conectar {
+  max-width: 460px;
+  margin: 12vh auto 0;
+  padding: 24px;
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra);
+}
+
+#conectar p {
+  margin-bottom: 16px;
+  color: var(--texto-suave);
+}
+
+#conectar .acoes {
+  flex-direction: column;
+  justify-content: stretch;
+}
+
+#conectar .botao {
+  width: 100%;
+  min-height: 40px;
+}
+
+#app {
+  padding: 12px 16px 40px;
+}
+
+/* Barra de abas e ações principais */
+.barra-abas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--linha);
+}
+
+.aba {
+  margin-bottom: -1px;
+  padding: 8px 12px;
+  font: inherit;
+  white-space: nowrap;
+  color: var(--texto-suave);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid var(--fundo);
+  cursor: pointer;
+}
+
+.aba:hover {
+  color: var(--texto);
+}
+
+.aba.ativa,
+.aba[aria-selected="true"] {
+  font-weight: 600;
+  color: var(--texto);
+  border-bottom-color: var(--realce);
+}
+
+.acoes-topo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+  padding: 4px 0;
+}
+
+/* Barra de filtros */
+.filtros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  align-items: end;
+  padding: 12px 0;
+}
+
+.filtros > .botao {
+  align-self: end;
+}
+
+/* Cartões de indicador */
+.cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.kpi {
+  padding: 10px 12px;
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+}
+
+.kpi .kpi-rotulo {
+  font-size: 12px;
+  color: var(--texto-suave);
+}
+
+.kpi .kpi-valor {
+  margin-top: 2px;
+  font-size: 20px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.grade-resumo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 16px;
+}
+
+.bloco {
+  min-width: 0;
+}
+
+.bloco ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.conta {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  color: var(--texto-suave);
+}
+
+/* Tabelas com cabeçalho fixo ao rolar */
+.rolagem {
+  max-height: 60vh;
+  overflow: auto;
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+}
+
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+
+th,
+td {
+  padding: 6px 10px;
+  text-align: left;
+  white-space: nowrap;
+  vertical-align: top;
+  border-bottom: 1px solid var(--linha);
+}
+
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--superficie-2);
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+
+tbody tr:hover td {
+  background: var(--superficie-2);
+}
+
+tfoot td {
+  font-weight: 600;
+}
+
+th.num,
+td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabela-mini {
+  font-size: 13px;
+}
+
+.tabela-mini th,
+.tabela-mini td {
+  padding: 5px 8px;
+}
+
+/* Campos de formulário */
+input,
+select,
+textarea {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+  font: inherit;
+  color: var(--texto);
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+}
+
+textarea {
+  min-height: 60px;
+  resize: vertical;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rotulo {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--texto-suave);
+}
+
+.campo-erro .rotulo {
+  color: var(--perigo);
+}
+
+.campo-erro input,
+.campo-erro select,
+.campo-erro textarea,
+input.campo-erro,
+select.campo-erro,
+textarea.campo-erro {
+  border-color: var(--perigo);
+  box-shadow: 0 0 0 1px var(--perigo) inset;
+}
+
+.form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.form .campo-largo {
+  grid-column: 1 / -1;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.form .acoes {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+}
+
+/* Botões */
+.botao {
+  min-height: 34px;
+  padding: 6px 12px;
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--texto);
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  cursor: pointer;
+}
+
+.botao:hover {
+  background: var(--superficie-2);
+}
+
+.botao:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.botao-primario {
+  color: var(--realce-texto);
+  background: var(--realce);
+  border-color: var(--realce);
+}
+
+.botao-perigo {
+  color: var(--perigo-texto);
+  background: var(--perigo);
+  border-color: var(--perigo);
+}
+
+/* Aviso dentro de telas e formulários; some quando vazio */
+.aviso {
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--texto);
+  background: var(--superficie-2);
+  border: 1px solid var(--atencao);
+  border-radius: var(--raio);
+}
+
+.aviso:empty {
+  display: none;
+}
+
+#conectar .aviso {
+  margin-top: 12px;
+}
+
+.form .aviso {
+  grid-column: 1 / -1;
+}
+
+/* Modal centralizado sobre fundo sobreposto */
+#modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px;
+  overflow-y: auto;
+  background: var(--sobreposicao);
+}
+
+#modalCaixa {
+  width: min(640px, 100%);
+  max-height: calc(100vh - 90px);
+  overflow: auto;
+  padding: 18px;
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  box-shadow: var(--sombra);
+}
+
+.botao-fechar {
+  width: min(640px, 100%);
+  padding: 4px 0;
+  font: inherit;
+  text-align: right;
+  color: var(--texto-sobreposicao);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* Faixa de recado para confirmações e erros */
+#recado {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  z-index: 20;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--fundo);
+  background: var(--texto);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra);
+}
+
+#recado.erro {
+  color: var(--perigo-texto);
+  background: var(--perigo);
+}
+
+#recado.sucesso {
+  color: var(--sucesso-texto);
+  background: var(--sucesso);
+}
+
+/* Telas estreitas: celular */
+@media (max-width: 640px) {
+  body {
+    font-size: 15px;
+  }
+
+  #app {
+    padding: 10px 10px 32px;
+  }
+
+  #pasta {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .acoes-topo {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .filtros {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .form {
+    grid-template-columns: 1fr;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  #conectar {
+    margin-top: 6vh;
+  }
+}
