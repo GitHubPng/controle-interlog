@@ -7,7 +7,10 @@ import * as captura from './captura.js';
 
 let DADOS = C.estruturaVazia();
 let SUJO = false;            // há alteração ainda não gravada
-let ORDEM = { entregas: null, fechamentos: null };
+// Ordem padrão por data, do mais recente para o mais antigo: é o lançamento
+// de hoje que se quer ver ao abrir, não o de três meses atrás.
+const ORDEM_PADRAO = { entregas: { i: 0, dir: -1 }, fechamentos: { i: 0, dir: -1 } };
+let ORDEM = { entregas: ORDEM_PADRAO.entregas, fechamentos: ORDEM_PADRAO.fechamentos };
 let formAberto = null;
 let MODO_CAPTURA = false;   // aparelho que não grava em pasta: lança e guarda no próprio aparelho
 
@@ -683,7 +686,7 @@ function ligarEventos() {
   $('btLimpar').addEventListener('click', function () {
     ['fMes', 'fMotorista', 'fCliente', 'fStatus'].forEach(function (id) { $(id).value = ''; });
     $('fTexto').value = '';
-    ORDEM = { entregas: null, fechamentos: null };
+    ORDEM = { entregas: ORDEM_PADRAO.entregas, fechamentos: ORDEM_PADRAO.fechamentos };
     render();
   });
 
