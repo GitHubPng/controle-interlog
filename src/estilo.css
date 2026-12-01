@@ -721,3 +721,14 @@ html {
     opacity: 0.6;
   }
 }
+
+/* Aviso fixo da tela de entrada, para não depender de alguém lembrar */
+.nota-navegador {
+  max-width: 60ch;
+  margin-top: 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--texto-suave);
+  padding-top: 12px;
+  border-top: 1px solid var(--linha);
+}
